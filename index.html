@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Sala de Juegos</title>
-    <link rel="stylesheet" href="shared/css/base.css?v=44">
+    <link rel="stylesheet" href="shared/css/base.css?v=56">
 </head>
 <body>
 
@@ -22,12 +22,22 @@
     </div>
 
     <div id="network-panel" style="display:none;">
-        <button class="btn-volver" onclick="location.reload()" style="margin-bottom:10px;">⬅️ Cambiar modo</button>
+        <button class="btn-volver" onclick="location.href='index.html'" style="margin-bottom:10px;">⬅️ Cambiar modo</button>
         <h2 id="titulo-modo-red">📡 Conexión</h2>
-        <button type="button" onclick="crearPartida()">1. Crear Sala (Anfitrión)</button>
-        <button type="button" onclick="unirseAPartida()">2. Unirse a Sala (Invitado)</button>
+        <button type="button" id="btn-crear-sala" onclick="crearPartida()">1. Crear Sala (Anfitrión)</button>
+        <button type="button" id="btn-unirse-sala" onclick="unirseAPartida()">2. Unirse a Sala (Invitado)</button>
         <div id="webrtc-flow" style="margin-top:12px;"></div>
     </div>
+
+    <script>
+        if (window.location.search.includes('offer=')) {
+            document.getElementById('paso-modo').style.display = 'none';
+            document.getElementById('network-panel').style.display = 'block';
+            document.getElementById('btn-crear-sala').style.display = 'none';
+            document.getElementById('btn-unirse-sala').style.display = 'none';
+            document.getElementById('titulo-modo-red').innerText = '⏳ Procesando invitación...';
+        }
+    </script>
 
     <div id="catalogo-juegos" style="display:none; width:100%; max-width:500px; text-align:center;">
         <div id="estado-sala" class="estado-sala-banner">✅ Conectado • Elige un juego</div>
@@ -39,7 +49,6 @@
                     <p>Combate naval 10x10</p>
                 </div>
             </button>
-            <!-- Aquí irás añadiendo los botones de futuros juegos -->
         </div>
     </div>
 
@@ -60,12 +69,12 @@
         <iframe id="iframe-juego" src="about:blank"></iframe>
     </div>
 
-    <script src="shared/js/qr.js?v=44"></script>
-    <script src="shared/js/jsqr.js?v=44"></script>
-    <script src="shared/js/red-datos.js?v=44"></script>
-    <script src="shared/js/red-qr.js?v=44"></script>
-    <script src="shared/js/red-diagnostico.js?v=44"></script>
-    <script src="shared/js/red-enlace.js?v=44"></script>
-    <script src="shared/js/sala.js?v=44"></script>
+    <script src="shared/js/qr.js?v=56"></script>
+    <script src="shared/js/jsqr.js?v=56"></script>
+    <script src="shared/js/red-datos.js?v=56"></script>
+    <script src="shared/js/red-qr.js?v=56"></script>
+    <script src="shared/js/red-diagnostico.js?v=56"></script>
+    <script src="shared/js/red-enlace.js?v=56"></script>
+    <script src="shared/js/sala.js?v=56"></script>
 </body>
 </html>

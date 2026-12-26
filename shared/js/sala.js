@@ -10,8 +10,20 @@ window.onload = () => {
     if (ofertaURL) {
         document.getElementById('paso-modo').style.display = 'none';
         document.getElementById('network-panel').style.display = 'block';
-        document.getElementById('titulo-modo-red').innerText = (modoJuego === 'internet') ? '🌐 Uniéndose por Internet' : '📡 Uniéndose por QR';
-        procesarOfertaDesdeURL(ofertaURL);
+        const btnCrear = document.getElementById('btn-crear-sala');
+        const btnUnirse = document.getElementById('btn-unirse-sala');
+        if (btnCrear) btnCrear.style.display = 'none';
+        if (btnUnirse) btnUnirse.style.display = 'none';
+
+        document.getElementById('titulo-modo-red').innerText = (modoJuego === 'internet')
+            ? '🌐 Invitación por Internet'
+            : '📡 Invitación Local (QR)';
+
+        if (typeof procesarOfertaDesdeURL === 'function') {
+            procesarOfertaDesdeURL(ofertaURL);
+        } else {
+            document.getElementById('webrtc-flow').innerHTML = '<p style="color:#ef4444;">❌ Error: No se cargó red-enlace.js</p>';
+        }
     }
 };
 
@@ -39,6 +51,7 @@ function mostrarCatalogoJuegos() {
 function iniciarPartidaJuego() {
     mostrarCatalogoJuegos();
 }
+
 function lanzarJuegoEnSala(rutaJuego, titulo, desdeRival = false) {
     if (!desdeRival && typeof dataChannel !== 'undefined' && dataChannel && dataChannel.readyState === 'open') {
         dataChannel.send(JSON.stringify({ tipo: 'abrir_juego', ruta: rutaJuego, titulo: titulo }));
@@ -47,7 +60,6 @@ function lanzarJuegoEnSala(rutaJuego, titulo, desdeRival = false) {
     document.getElementById('iframe-juego').src = `${rutaJuego}?modo=${modoJuego}&anfitrion=${miTurno ? 1 : 0}&v=${Date.now()}`;
     document.getElementById('contenedor-juego-activo').style.display = 'flex';
 }
-
 
 function cerrarJuegoActual(avisarRival = false) {
     if (avisarRival && typeof dataChannel !== 'undefined' && dataChannel && dataChannel.readyState === 'open') {

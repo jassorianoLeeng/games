@@ -35,7 +35,6 @@ function empaquetarRespuestaLigera(desc) {
     const pwd = (lineas.find(l => l.startsWith('a=ice-pwd:')) || '').split(':')[1] || '';
     const fp = (lineas.find(l => l.startsWith('a=fingerprint:')) || '').split(' ')[1] || '';
 
-    // Recogemos todos los candidatos UDP (IP o mDNS .local de iOS)
     const cands = lineas
         .filter(l => l.startsWith('a=candidate') && l.toLowerCase().includes('udp'))
         .map(l => l.replace('a=candidate:', ''))
@@ -82,7 +81,6 @@ function desempaquetarRespuestaLigera(textoQR) {
 
     cands.forEach(c => {
         sdpLineas.push('a=candidate:' + c);
-        // Si Safari iOS ocultó la IP con .local, añadimos las IPs locales de la subred del iPhone
         if (c.includes('.local')) {
             const p = c.split(' ');
             if (p.length >= 6) {
@@ -97,6 +95,7 @@ function desempaquetarRespuestaLigera(textoQR) {
     sdpLineas.push('');
     return { type: 'answer', sdp: sdpLineas.join('\r\n') };
 }
+
 function obtenerURLBaseLocal() {
     let origen = window.location.origin;
     if (origen.includes('127.0.0.1') || origen.includes('localhost')) {
@@ -105,9 +104,11 @@ function obtenerURLBaseLocal() {
     return origen + window.location.pathname;
 }
 
+const URL_PUBLICA_INTERNET = 'https://' + 'jassorianoleeng.github.io/games/';
+
 function obtenerURLBase() {
     if (modoJuego === 'internet') {
-        return window.location.origin + window.location.pathname;
+        return URL_PUBLICA_INTERNET;
     }
     return obtenerURLBaseLocal();
 }
