@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sala de Juegos</title>
+    <link rel="stylesheet" href="shared/css/base.css?v=44">
+</head>
+<body>
+
+    <div id="paso-modo" class="modal-screen" style="position:static; background:none; min-height:auto;">
+        <div class="modal-title">🎮 SALA DE JUEGOS</div>
+        <div class="modal-msg">1. Elige cómo quieres jugar:</div>
+        <button class="btn-menu" onclick="seleccionarModoSala('solo')">👤 Jugar Solo (vs Bot)</button>
+        <button class="btn-menu local" onclick="seleccionarModoSala('local')">📡 2 Jugadores (Sin Internet / Wi-Fi)</button>
+        <button class="btn-menu internet" onclick="seleccionarModoSala('internet')">🌐 Por Internet (WhatsApp)</button>
+        <div class="info-servidor">
+            <h4>📱 Si jugáis sin internet (Local):</h4>
+            <p>1. Activa <strong>Compartir Internet</strong> y conecta el otro móvil.</p>
+            <div class="ip-box">http://172.20.10.1:8000</div>
+        </div>
+    </div>
+
+    <div id="network-panel" style="display:none;">
+        <button class="btn-volver" onclick="location.reload()" style="margin-bottom:10px;">⬅️ Cambiar modo</button>
+        <h2 id="titulo-modo-red">📡 Conexión</h2>
+        <button type="button" onclick="crearPartida()">1. Crear Sala (Anfitrión)</button>
+        <button type="button" onclick="unirseAPartida()">2. Unirse a Sala (Invitado)</button>
+        <div id="webrtc-flow" style="margin-top:12px;"></div>
+    </div>
+
+    <div id="catalogo-juegos" style="display:none; width:100%; max-width:500px; text-align:center;">
+        <div id="estado-sala" class="estado-sala-banner">✅ Conectado • Elige un juego</div>
+        <div class="grid-juegos">
+            <button class="game-card" onclick="lanzarJuegoEnSala('barcos/juego.html', '🚢 Batalla Naval')">
+                <div class="game-icon">🚢</div>
+                <div>
+                    <h2>Hundir la Flota</h2>
+                    <p>Combate naval 10x10</p>
+                </div>
+            </button>
+            <!-- Aquí irás añadiendo los botones de futuros juegos -->
+        </div>
+    </div>
+
+    <div id="diagnostico-modal" class="modal-screen" style="display:none; z-index:9400;">
+        <div class="modal-title" style="font-size:1.5em; color:#38bdf8;">🔍 DIAGNÓSTICO</div>
+        <div id="diagnostico-contenido" class="caja-diagnostico"></div>
+        <div id="cuenta-atras-inicio" style="display:none; font-size:1.2em; font-weight:bold; color:#4ade80; margin:10px 0;">
+            ⏳ Abriendo catálogo en <span id="seg-inicio">10</span>s...
+        </div>
+        <button id="btn-ok-diagnostico" class="btn-menu local" onclick="confirmarInicioPartida()">✅ OK, Ir a los Juegos</button>
+    </div>
+
+    <div id="contenedor-juego-activo">
+        <div id="barra-superior-sala">
+            <span id="nombre-juego-barra" style="font-weight:bold; color:#38bdf8;">🎮 Juego</span>
+            <button onclick="cerrarJuegoActual(true)" class="btn-cerrar-juego">✖️ Cambiar de Juego</button>
+        </div>
+        <iframe id="iframe-juego" src="about:blank"></iframe>
+    </div>
+
+    <script src="shared/js/qr.js?v=44"></script>
+    <script src="shared/js/jsqr.js?v=44"></script>
+    <script src="shared/js/red-datos.js?v=44"></script>
+    <script src="shared/js/red-qr.js?v=44"></script>
+    <script src="shared/js/red-diagnostico.js?v=44"></script>
+    <script src="shared/js/red-enlace.js?v=44"></script>
+    <script src="shared/js/sala.js?v=44"></script>
+</body>
+</html>

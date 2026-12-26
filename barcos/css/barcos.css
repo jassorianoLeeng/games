@@ -1,0 +1,167 @@
+/* =========================================================
+   ESTILOS EXCLUSIVOS DE HUNDIR LA FLOTA (BARCOS)
+   ========================================================= */
+
+/* Contenedores de los tableros */
+.boards-container {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+    max-width: 420px;
+    align-items: center;
+    padding-bottom: 30px;
+}
+
+.board-wrapper {
+    background: #1e293b;
+    border: 2px solid #334155;
+    border-radius: 16px;
+    padding: 12px;
+    width: 100%;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+    .board-wrapper.active-turn {
+        border-color: #38bdf8;
+        box-shadow: 0 0 15px rgba(56, 189, 248, 0.25);
+    }
+
+.board-title {
+    font-size: 1em;
+    font-weight: bold;
+    color: #94a3b8;
+    margin-bottom: 10px;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Cuadrícula 10x10 */
+.grid, .tablero {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 3px;
+    background: #0f172a;
+    padding: 6px;
+    border-radius: 10px;
+    aspect-ratio: 1 / 1;
+    width: 100%;
+}
+
+/* Celdas individuales */
+.cell, .celda {
+    background: #38bdf8;
+    border-radius: 4px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.1em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.15s, transform 0.1s;
+    aspect-ratio: 1 / 1;
+}
+
+    .cell:active, .celda:active {
+        transform: scale(0.92);
+    }
+
+    /* Barco propio */
+    .cell.ship, .cell.barco, .celda.barco, .celda.ship {
+        background: #475569 !important;
+        border: 1px solid #94a3b8;
+    }
+
+    /* Agua (disparo fallado) */
+    .cell.miss, .cell.agua, .celda.agua, .celda.miss {
+        background: #0284c7 !important;
+        color: #ffffff;
+        cursor: default;
+    }
+
+        .cell.miss::after, .cell.agua::after, .celda.agua::after, .celda.miss::after {
+            content: "💧";
+            font-size: 0.9em;
+        }
+
+    /* Tocado (impacto en barco) */
+    .cell.hit, .cell.tocado, .celda.tocado, .celda.hit {
+        background: #dc2626 !important;
+        color: #ffffff;
+        animation: impacto 0.25s ease-out;
+        cursor: default;
+    }
+
+        .cell.hit::after, .cell.tocado::after, .celda.tocado::after, .celda.hit::after {
+            content: "💥";
+            font-size: 0.95em;
+        }
+
+    /* Hundido */
+    .cell.sunk, .cell.hundido, .celda.hundido, .celda.sunk {
+        background: #7f1d1d !important;
+        border: 1px solid #ef4444;
+        color: #fca5a5;
+        cursor: default;
+    }
+
+        .cell.sunk::after, .cell.hundido::after, .celda.hundido::after, .celda.sunk::after {
+            content: "☠️";
+            font-size: 0.9em;
+        }
+
+/* Selector de niveles de dificultad/tiempo */
+.level-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.btn-nivel {
+    background: #334155;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.95em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+    .btn-nivel:active,
+    .btn-nivel.selected {
+        background: #0284c7;
+        border-color: #38bdf8;
+    }
+
+/* Barra de temporizador de disparo */
+#timer-container {
+    width: 100%;
+    max-width: 400px;
+    background: #1e293b;
+    border-radius: 8px;
+    height: 8px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    border: 1px solid #334155;
+}
+
+#timer-bar {
+    height: 100%;
+    width: 100%;
+    background: #4ade80;
+    transition: width 0.2s linear, background-color 0.3s;
+}
+
+@keyframes impacto {
+    0% {
+        transform: scale(1.25);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}

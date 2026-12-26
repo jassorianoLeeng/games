@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Batalla Naval</title>
+    <link rel="stylesheet" href="../shared/css/base.css?v=50">
+    <link rel="stylesheet" href="css/barcos.css?v=50">
+</head>
+<body>
+
+    <div id="status">⚓ Preparando flota...</div>
+
+    <!-- Reloj de turno (visible durante el combate) -->
+    <div style="display:flex; justify-content:center; margin-bottom:10px;">
+        <div id="timer-box" style="display:none; background:#1e293b; border:1px solid #38bdf8; padding:6px 14px; border-radius:10px; font-weight:bold; color:#38bdf8;">
+            ⏱️ Tiempo de disparo: <span id="tiempo-restante">6</span>s
+        </div>
+    </div>
+
+    <!-- Modal previo para elegir nivel antes de empezar -->
+    <div id="modal-nivel-previo" class="modal-screen" style="z-index: 8000;">
+        <div class="modal-title" style="font-size:1.6em; color:#38bdf8;">⏱️ VELOCIDAD DE COMBATE</div>
+        <div id="contenido-nivel-previo" style="width:100%; max-width:320px;">
+            <p style="color:#cbd5e1; margin-bottom:14px;">Elige el nivel para empezar la batalla:</p>
+            <button type="button" class="btn-menu" onclick="confirmarNivelYEmpezar(1)">Nivel 1 • Muy tranquilo (10s)</button>
+            <button type="button" class="btn-menu" onclick="confirmarNivelYEmpezar(2)">Nivel 2 • Tranquilo (8s)</button>
+            <button type="button" class="btn-menu local" onclick="confirmarNivelYEmpezar(3)">Nivel 3 • Normal (6s)</button>
+            <button type="button" class="btn-menu internet" onclick="confirmarNivelYEmpezar(4)">Nivel 4 • Rápido (4s)</button>
+            <button type="button" class="btn-menu" style="background:#dc2626;" onclick="confirmarNivelYEmpezar(5)">Nivel 5 • Extremo (2s)</button>
+        </div>
+    </div>
+
+    <!-- Tableros de juego -->
+    <div class="boards-container">
+        <div id="wrapper-rival" class="board-wrapper">
+            <div class="board-title">🎯 Flota Enemiga (Dispara aquí)</div>
+            <div id="rival-board" class="grid"></div>
+        </div>
+
+        <div id="wrapper-mio" class="board-wrapper">
+            <div class="board-title">🛡️ Tu Flota</div>
+            <div id="my-board" class="grid"></div>
+        </div>
+    </div>
+
+    <!-- Pantalla final de Victoria / Derrota (semitransparente para ver el tablero) -->
+    <div id="game-over-screen" class="modal-screen" style="display: none; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(2px);">
+        <div id="game-over-title" class="modal-title" style="text-shadow: 0 2px 10px rgba(0,0,0,0.9);">🏆 ¡VICTORIA!</div>
+        <div id="game-over-msg" class="modal-msg" style="color: #ffffff; font-weight: bold; text-shadow: 0 2px 8px rgba(0,0,0,0.9);">Has hundido la flota enemiga</div>
+        <button type="button" class="btn-menu" onclick="window.parent.cerrarJuegoActual(true)">🎮 Elegir otro juego</button>
+    </div>
+
+    <!-- Scripts -->
+    <script src="../shared/js/audio.js?v=50"></script>
+    <script src="../shared/js/bridge-juego.js?v=50"></script>
+    <script src="js/barcos.js?v=50"></script>
+</body>
+</html>
