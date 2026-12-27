@@ -2,20 +2,8 @@
    CONEXIÓN MODO INTERNET (LOBBY EN VIVO + SALA 4 DÍGITOS)
    ========================================================= */
 
-// URL fija de almacenamiento en kvdb.io (bucket público compartido entre dispositivos)
-const URL_KV_BASE = 'https://' + 'kvdb.' + 'io/4vX9mN2pL7qR5tW8yB3z/';
-const CLAVE_LOBBY = 'jassorianoleeng_lobby_salas';
-
-// Verifica que el bucket exista en kvdb.io; si no existe, lo inicializa una sola vez
-async function asegurarBucket() {
-    try {
-        const test = await fetch(URL_KV_BASE + CLAVE_LOBBY + '?t=' + Date.now());
-        if (test.status === 404) {
-            // Creamos el bucket inicializando la clave del lobby
-            await fetch('https://' + 'kvdb.' + 'io', { method: 'POST' });
-        }
-    } catch (e) { }
-}
+const URL_LOBBY_NTFY = 'https://' + 'ntfy.' + 'sh/jassorianoleeng_lobby_v2';
+const URL_JSON_BLOB = 'https://' + 'jsonblob.' + 'com/api/jsonBlob';
 
 // 1. ANFITRIÓN: Crea la sala y la registra en el Lobby
 function crearOfertaInternet() {
@@ -33,60 +21,61 @@ function crearOfertaInternet() {
         window.qrGenerado = true;
 
         const codigoSala = Math.floor(1000 + Math.random() * 9000).toString();
-        const claveSala = `jassorianoleeng_sala_${codigoSala}`;
         const nombreAnfitrion = (document.getElementById('input-nombre-jugador')?.value || '').trim() || 'Jugador 1';
 
         contenedor.innerHTML = `
             <p style="color:#4ade80; font-weight:bold;">✅ ¡Sala visible en el Lobby!</p>
-            <p style="color:#cbd5e1; font-size:0.9em;">Tu amigo ya puede verte en <strong>"2. Unirse a Sala"</strong> o entrar con el código:</p>
+            <p style="color:#cbd5e1; font-size:0.9em;">Tu amigo ya puede verte en <strong>"2. Unirse a Sala"</strong> (Sala #${codigoSala})</p>
             <div style="font-size:2.4em; font-weight:900; letter-spacing:8px; color:#38bdf8; background:#0f172a; border:2px dashed #334155; border-radius:14px; padding:12px; margin:10px 0;">
                 ${codigoSala}
             </div>
             <p id="estado-sala-net" style="color:#38bdf8; font-size:0.9em;">⏳ Esperando rival sin salir de esta pantalla...</p>
         `;
 
-        // Usamos jsonblob.com como almacén JSON anónimo sin registro que devuelve un ID real al instante
-        const resBlob = await fetch('https://' + 'jsonblob.' + 'com/api/jsonBlob', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({
-                codigo: codigoSala,
-                anfitrion: nombreAnfitrion,
-                host: window.peerConnection.localDescription,
-                guest: null
-            })
-        });
+        try {
+            const resBlob = await fetch(URL_JSON_BLOB, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({
+                    codigo: codigoSala,
+                    anfitrion: nombreAnfitrion,
+                    host: window.peerConnection.localDescription,
+                    guest: null
+                })
+            });
 
-        const urlSalaReal = resBlob.headers.get('Location') || ('https://' + 'jsonblob.' + 'com/api/jsonBlob/' + resBlob.url.split('/').pop());
+            const loc = resBlob.headers.get('Location') || resBlob.url;
+            const idBlob = loc.split('/').pop();
+            const urlSalaReal = `${URL_JSON_BLOB}/${idBlob}`;
 
-        // Publicamos el enlace de esta sala en un canal público de ntfy solo para anunciar el ID corto
-        const idBlob = urlSalaReal.split('/').pop();
-        fetch('https://' + 'ntfy.' + 'sh/jassorianoleeng_lobby_v2', {
-            method: 'POST',
-            body: JSON.stringify({ codigo: codigoSala, anfitrion: nombreAnfitrion, blobId: idBlob, hora: Date.now() })
-        });
+            await fetch(URL_LOBBY_NTFY, {
+                method: 'POST',
+                body: JSON.stringify({ codigo: codigoSala, anfitrion: nombreAnfitrion, blobId: idBlob, hora: Date.now() })
+            });
 
-        // Escuchamos cada 2 segundos en nuestra sala JSON privada hasta que el invitado escriba su respuesta
-        let intentos = 0;
-        const intervaloEspera = setInterval(async () => {
-            intentos++;
-            if (intentos > 90 || !window.peerConnection || window.peerConnection.connectionState === 'connected') {
-                clearInterval(intervaloEspera);
-                return;
-            }
-            try {
-                const resSala = await fetch(urlSalaReal + '?t=' + Date.now());
-                if (resSala.ok) {
-                    const datos = await resSala.json();
-                    if (datos && datos.guest) {
-                        clearInterval(intervaloEspera);
-                        const estadoEl = document.getElementById('estado-sala-net');
-                        if (estadoEl) estadoEl.innerText = "✅ ¡Rival conectado! Entrando...";
-                        await window.peerConnection.setRemoteDescription(new RTCSessionDescription(datos.guest));
-                    }
+            let intentos = 0;
+            const intervaloEspera = setInterval(async () => {
+                intentos++;
+                if (intentos > 90 || !window.peerConnection || window.peerConnection.connectionState === 'connected') {
+                    clearInterval(intervaloEspera);
+                    return;
                 }
-            } catch (e) { }
-        }, 2000);
+                try {
+                    const resSala = await fetch(`${urlSalaReal}?t=${Date.now()}`);
+                    if (resSala.ok) {
+                        const datos = await resSala.json();
+                        if (datos && datos.guest) {
+                            clearInterval(intervaloEspera);
+                            const estadoEl = document.getElementById('estado-sala-net');
+                            if (estadoEl) estadoEl.innerText = "✅ ¡Rival conectado! Entrando...";
+                            await window.peerConnection.setRemoteDescription(new RTCSessionDescription(datos.guest));
+                        }
+                    }
+                } catch (e) { }
+            }, 2000);
+        } catch (err) {
+            contenedor.innerHTML = `<p style="color:#f87171;">❌ Error al publicar sala: ${err.message}</p>`;
+        }
     };
 
     window.peerConnection.onicecandidate = e => { if (!e.candidate) publicarSala(); };
@@ -95,7 +84,7 @@ function crearOfertaInternet() {
         .then(() => setTimeout(publicarSala, 1500));
 }
 
-// 2. INVITADO: Consulta las salas anunciadas y permite entrar con 1 clic
+// 2. INVITADO: Consulta las salas abiertas y entra con 1 clic
 async function unirseSalaInternetInvitado() {
     const contenedor = document.getElementById('webrtc-flow');
     if (!contenedor) return;
@@ -107,7 +96,7 @@ async function unirseSalaInternetInvitado() {
     `;
 
     try {
-        const resp = await fetch('https://' + 'ntfy.' + 'sh/jassorianoleeng_lobby_v2/json?poll=1&since=5m');
+        const resp = await fetch(`${URL_LOBBY_NTFY}/json?poll=1&since=5m`);
         const texto = await resp.text();
         const lineas = texto.trim().split('\n').filter(Boolean);
         const salas = new Map();
@@ -141,7 +130,6 @@ async function unirseSalaInternetInvitado() {
         });
         htmlBotones += `<button type="button" onclick="unirseSalaInternetInvitado()" class="btn-menu secundario" style="padding:6px 12px; font-size:0.8em;">🔄 Refrescar</button>`;
         listaDiv.innerHTML = htmlBotones;
-
     } catch (e) {
         document.getElementById('lista-salas-activas').innerHTML = `
             <p style="color:#f87171;">Error al consultar el lobby.</p>
@@ -152,11 +140,11 @@ async function unirseSalaInternetInvitado() {
 
 async function conectarConBlob(blobId, codigo) {
     const estado = document.getElementById('estado-join-net');
-    const urlSalaReal = 'https://' + 'jsonblob.' + 'com/api/jsonBlob/' + blobId;
+    const urlSalaReal = `${URL_JSON_BLOB}/${blobId}`;
     if (estado) estado.innerHTML = `<span style="color:#38bdf8;">⏳ Conectando a la sala #${codigo}...</span>`;
 
     try {
-        const resp = await fetch(urlSalaReal + '?t=' + Date.now());
+        const resp = await fetch(`${urlSalaReal}?t=${Date.now()}`);
         if (!resp.ok) {
             if (estado) estado.innerHTML = `<span style="color:#f87171;">❌ La sala #${codigo} ya no está disponible.</span>`;
             return;
