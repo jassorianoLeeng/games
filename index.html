@@ -4,16 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Sala de Juegos</title>
-    <link rel="stylesheet" href="shared/css/base.css?v=56">
+    <link rel="stylesheet" href="shared/css/base.css?v=63">
 </head>
 <body>
 
+    <!-- PASO 1: SELECCIÓN DE MODO Y NOMBRE -->
     <div id="paso-modo" class="modal-screen" style="position:static; background:none; min-height:auto;">
         <div class="modal-title">🎮 SALA DE JUEGOS</div>
-        <div class="modal-msg">1. Elige cómo quieres jugar:</div>
+
+        <div style="width:100%; max-width:320px; margin-bottom:14px;">
+            <input type="text" id="input-nombre-jugador" maxlength="16" placeholder="✏️ Tu nombre o apodo..."
+                   style="width:100%; padding:12px; border-radius:12px; border:1px solid #38bdf8; background:#1e293b; color:#f8fafc; font-size:1em; text-align:center; font-weight:bold;">
+        </div>
+
+        <div class="modal-msg" style="margin-bottom:10px;">Elige cómo quieres jugar:</div>
         <button class="btn-menu" onclick="seleccionarModoSala('solo')">👤 Jugar Solo (vs Bot)</button>
         <button class="btn-menu local" onclick="seleccionarModoSala('local')">📡 2 Jugadores (Sin Internet / Wi-Fi)</button>
-        <button class="btn-menu internet" onclick="seleccionarModoSala('internet')">🌐 Por Internet (WhatsApp)</button>
+        <button class="btn-menu internet" onclick="seleccionarModoSala('internet')">🌐 Por Internet (Lobby en Vivo)</button>
+
         <div class="info-servidor">
             <h4>📱 Si jugáis sin internet (Local):</h4>
             <p>1. Activa <strong>Compartir Internet</strong> y conecta el otro móvil.</p>
@@ -21,6 +29,7 @@
         </div>
     </div>
 
+    <!-- PASO 2: PANEL DE ENLACE WEBRTC -->
     <div id="network-panel" style="display:none;">
         <button class="btn-volver" onclick="location.href='index.html'" style="margin-bottom:10px;">⬅️ Cambiar modo</button>
         <h2 id="titulo-modo-red">📡 Conexión</h2>
@@ -35,10 +44,11 @@
             document.getElementById('network-panel').style.display = 'block';
             document.getElementById('btn-crear-sala').style.display = 'none';
             document.getElementById('btn-unirse-sala').style.display = 'none';
-            document.getElementById('titulo-modo-red').innerText = '⏳ Procesando invitación...';
+            document.getElementById('titulo-modo-red').innerText = '📡 Uniéndose por QR...';
         }
     </script>
 
+    <!-- PASO 3: CATÁLOGO DE JUEGOS -->
     <div id="catalogo-juegos" style="display:none; width:100%; max-width:500px; text-align:center;">
         <div id="estado-sala" class="estado-sala-banner">✅ Conectado • Elige un juego</div>
         <div class="grid-juegos">
@@ -52,6 +62,7 @@
         </div>
     </div>
 
+    <!-- MODAL DE DIAGNÓSTICO DE RED -->
     <div id="diagnostico-modal" class="modal-screen" style="display:none; z-index:9400;">
         <div class="modal-title" style="font-size:1.5em; color:#38bdf8;">🔍 DIAGNÓSTICO</div>
         <div id="diagnostico-contenido" class="caja-diagnostico"></div>
@@ -61,6 +72,7 @@
         <button id="btn-ok-diagnostico" class="btn-menu local" onclick="confirmarInicioPartida()">✅ OK, Ir a los Juegos</button>
     </div>
 
+    <!-- CONTENEDOR PANTALLA COMPLETA DEL JUEGO ACTIVO -->
     <div id="contenedor-juego-activo">
         <div id="barra-superior-sala">
             <span id="nombre-juego-barra" style="font-weight:bold; color:#38bdf8;">🎮 Juego</span>
@@ -69,14 +81,15 @@
         <iframe id="iframe-juego" src="about:blank"></iframe>
     </div>
 
-    <script src="shared/js/qr.js?v=56"></script>
-    <script src="shared/js/jsqr.js?v=56"></script>
-    <script src="shared/js/red-datos.js?v=56"></script>
-    <script src="shared/js/red-qr.js?v=56"></script>
-    <script src="shared/js/red-diagnostico.js?v=56"></script>
-    <script src="shared/js/red-base.js?v=61"></script>
-    <script src="shared/js/red-local-qr.js?v=61"></script>
-    <script src="shared/js/red-internet.js?v=61"></script>
-    <script src="shared/js/sala.js?v=56"></script>
+    <!-- SCRIPTS DEL MOTOR COMÚN (3 MÓDULOS DE RED INDEPENDIENTES) -->
+    <script src="shared/js/qr.js?v=63"></script>
+    <script src="shared/js/jsqr.js?v=63"></script>
+    <script src="shared/js/red-datos.js?v=63"></script>
+    <script src="shared/js/red-qr.js?v=63"></script>
+    <script src="shared/js/red-diagnostico.js?v=63"></script>
+    <script src="shared/js/red-base.js?v=63"></script>
+    <script src="shared/js/red-local-qr.js?v=63"></script>
+    <script src="shared/js/red-internet.js?v=63"></script>
+    <script src="shared/js/sala.js?v=63"></script>
 </body>
 </html>
