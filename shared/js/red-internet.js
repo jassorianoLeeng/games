@@ -1,5 +1,5 @@
 /* =========================================================
-   CONEXIÓN MODO INTERNET (PEERJS + LOBBY EN VIVO POR MQTT WS)
+   CONEXIÓN MODO INTERNET (PEERJS CON STUN + LOBBY MQTT WS)
    ========================================================= */
 
 let peerJSInstancia = null;
@@ -10,6 +10,20 @@ const PREFIJO_SALA_PEER = 'jassorianoleeng-sala-';
 const TOPICO_LOBBY = 'jassorianoleeng/games/lobby/v1';
 const URL_BROKER_WS = 'wss://' + 'broker.hivemq.' + 'com:8884/mqtt';
 const salasEnVivo = new Map();
+
+function obtenerConfigPeerJS() {
+    const stun1 = 'stun:' + 'stun.l.' + 'google.com:19302';
+    const stun2 = 'stun:' + 'stun1.l.' + 'google.com:19302';
+    return {
+        debug: 1,
+        config: {
+            iceServers: [
+                { urls: stun1 },
+                { urls: stun2 }
+            ]
+        }
+    };
+}
 
 function enlazarCanalPeerJS(conexion) {
     connPeerJS = conexion;
@@ -23,8 +37,12 @@ function enlazarCanalPeerJS(conexion) {
         }
     };
 
-    connPeerJS.on('open', () => {
+    const alAbrirCanal = () => {
         if (wsMQTT) wsMQTT.close();
+        if (connPeerJS.peerConnection) {
+            window.peerConnection = connPeerJS.peerConnection;
+        }
+
         const netPanel = document.getElementById('network-panel');
         if (netPanel) netPanel.style.display = 'none';
 
@@ -33,7 +51,13 @@ function enlazarCanalPeerJS(conexion) {
         } else if (typeof iniciarPartidaJuego === 'function') {
             iniciarPartidaJuego();
         }
-    });
+    };
+
+    if (connPeerJS.open) {
+        alAbrirCanal();
+    } else {
+        connPeerJS.on('open', alAbrirCanal);
+    }
 
     connPeerJS.on('data', (data) => {
         try {
@@ -51,7 +75,6 @@ function enlazarCanalPeerJS(conexion) {
     });
 }
 
-// Mini-cliente MQTT 3.1.1 sobre WebSocket binario (cero librerías y cero CORS)
 function iniciarBusMQTT(alConectar, alRecibirMensaje) {
     if (wsMQTT) wsMQTT.close();
     wsMQTT = new WebSocket(URL_BROKER_WS, 'mqtt');
@@ -59,7 +82,6 @@ function iniciarBusMQTT(alConectar, alRecibirMensaje) {
 
     wsMQTT.onopen = () => {
         const clientId = 'jg_' + Math.random().toString(36).substring(2, 10);
-        // Paquete CONNECT MQTT
         const payload = [0x00, 0x04, 77, 81, 84, 84, 0x04, 0x02, 0x00, 0x3C, 0x00, clientId.length, ...Array.from(clientId).map(c => c.charCodeAt(0))];
         wsMQTT.send(new Uint8Array([0x10, payload.length, ...payload]));
     };
@@ -68,11 +90,9 @@ function iniciarBusMQTT(alConectar, alRecibirMensaje) {
         const bytes = new Uint8Array(ev.data);
         const tipoPaquete = bytes[0] >> 4;
 
-        // CONNACK (2): Conexión aceptada
         if (tipoPaquete === 2 && alConectar) {
             alConectar(wsMQTT);
         }
-        // PUBLISH (3): Mensaje recibido del tópico
         if (tipoPaquete === 3 && alRecibirMensaje) {
             const texto = new TextDecoder().decode(bytes);
             const inicioJson = texto.indexOf('{');
@@ -92,9 +112,9 @@ function publicarMQTT(ws, topico, objetoJson) {
     const topBytes = new TextEncoder().encode(topico);
     const msgBytes = new TextEncoder().encode(msgStr);
     const remLen = 2 + topBytes.length + msgBytes.length;
-    if (remLen > 127) return; // Mantenemos el mensaje compacto (<127 bytes)
+    if (remLen > 127) return;
     const packet = new Uint8Array(2 + remLen);
-    packet[0] = 0x30; // PUBLISH QoS 0
+    packet[0] = 0x30;
     packet[1] = remLen;
     packet[2] = 0x00;
     packet[3] = topBytes.length;
@@ -108,16 +128,15 @@ function suscribirMQTT(ws, topico) {
     const topBytes = new TextEncoder().encode(topico);
     const remLen = 2 + 2 + topBytes.length + 1;
     const packet = new Uint8Array(2 + remLen);
-    packet[0] = 0x82; // SUBSCRIBE
+    packet[0] = 0x82;
     packet[1] = remLen;
-    packet[2] = 0x00; packet[3] = 0x01; // Packet ID
+    packet[2] = 0x00; packet[3] = 0x01;
     packet[4] = 0x00; packet[5] = topBytes.length;
     packet.set(topBytes, 6);
-    packet[6 + topBytes.length] = 0x00; // QoS 0
+    packet[6 + topBytes.length] = 0x00;
     ws.send(packet);
 }
-
-// 1. ANFITRIÓN: Abre sala en PeerJS y emite su latido por MQTT cada 2 segundos
+// 1. ANFITRIÓN
 function crearOfertaInternet() {
     miTurno = true;
     const contenedor = document.getElementById('webrtc-flow');
@@ -129,7 +148,7 @@ function crearOfertaInternet() {
     const nombreAnfitrion = ((document.getElementById('input-nombre-jugador')?.value || '').trim() || 'Jugador 1').substring(0, 14);
     const idCompleto = PREFIJO_SALA_PEER + codigoSala;
 
-    peerJSInstancia = new Peer(idCompleto);
+    peerJSInstancia = new Peer(idCompleto, obtenerConfigPeerJS());
 
     peerJSInstancia.on('open', () => {
         contenedor.innerHTML = `
@@ -157,7 +176,7 @@ function crearOfertaInternet() {
     peerJSInstancia.on('connection', (conexionEntrante) => {
         clearInterval(window.intervaloLatidoSala);
         const estadoEl = document.getElementById('estado-sala-net');
-        if (estadoEl) estadoEl.innerText = "✅ ¡Rival conectado! Abriendo diagnóstico...";
+        if (estadoEl) estadoEl.innerText = "✅ ¡Rival conectado! Abriendo túnel de datos...";
         enlazarCanalPeerJS(conexionEntrante);
     });
 
@@ -166,7 +185,7 @@ function crearOfertaInternet() {
     });
 }
 
-// 2. INVITADO: Escucha el tópico en tiempo real y pinta los botones con el nombre al instante
+// 2. INVITADO
 function unirseSalaInternetInvitado() {
     const contenedor = document.getElementById('webrtc-flow');
     if (!contenedor) return;
@@ -230,14 +249,17 @@ function conectarConPeerJS(codigoDirecto = null) {
     if (estado) estado.innerHTML = `<span style="color:#38bdf8;">⏳ Conectando con la sala #${codigo}...</span>`;
 
     if (peerJSInstancia) peerJSInstancia.destroy();
-    peerJSInstancia = new Peer();
+    peerJSInstancia = new Peer(obtenerConfigPeerJS());
 
     peerJSInstancia.on('open', () => {
-        const conexion = peerJSInstancia.connect(PREFIJO_SALA_PEER + codigo, { reliable: true });
+        const conexion = peerJSInstancia.connect(PREFIJO_SALA_PEER + codigo, {
+            reliable: true,
+            serialization: 'json'
+        });
         enlazarCanalPeerJS(conexion);
     });
 
     peerJSInstancia.on('error', (err) => {
-        if (estado) estado.innerHTML = `<span style="color:#f87171;">❌ No se encontró la sala #${codigo} (${err.type}).</span>`;
+        if (estado) estado.innerHTML = `<span style="color:#f87171;">❌ Error al conectar con #${codigo}: ${err.type}</span>`;
     });
 }
