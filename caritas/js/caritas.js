@@ -2,7 +2,6 @@ const params = new URLSearchParams(window.location.search);
 const modoJuego = params.get('modo') || 'solo';
 const esAnfitrion = params.get('anfitrion') === '1';
 
-// 50 caritas de animales distintas (x2 = 100 casillas para el tablero 10x10)
 const ANIMALES_50 = [
     '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯',
     '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', '🐧', '🐦', '🐤', '🦆',
@@ -11,46 +10,63 @@ const ANIMALES_50 = [
     '🦀', '🐡', '🐠', '🐟', '🐬', '🐳', '🦈', '🐊', '🦓', '🦍'
 ];
 
-let tableroAnimales = [];
-let estadoCasillas = Array(100).fill(0); // 0: oculta, 1: azul (anfitrión), 2: rojo (invitado)
+let indicesBaraja = []; // Array de 100 números (0..49) idénticos en ambos dispositivos
+let estadoCasillas = Array(100).fill(0); // 0: oculta, 1: azul, 2: rojo
 let seleccionadas = [];
 let bloqueoToque = false;
+let tableroSincronizado = false;
 let miTurno = false;
 let puntosAzul = 0;
 let puntosRojo = 0;
 let memoriaBot = {};
+let intervaloSync = null;
 
 function init() {
     if (modoJuego === 'solo') {
         document.getElementById('label-j1').innerText = 'Tú (Azul)';
         document.getElementById('label-j2').innerText = 'Bot (Rojo)';
-        tableroAnimales = generarBarajaMezclada();
+        indicesBaraja = generarIndicesMezclados();
         dibujarTablero();
+        tableroSincronizado = true;
         miTurno = true;
         actualizarEstadoTexto();
     } else if (esAnfitrion) {
-        tableroAnimales = generarBarajaMezclada();
+        indicesBaraja = generarIndicesMezclados();
         dibujarTablero();
-        miTurno = true;
-        actualizarEstadoTexto();
-        dataChannel.send(JSON.stringify({ tipo: 'init_tablero', baraja: tableroAnimales }));
-    } else {
-        document.getElementById('status').innerText = "⏳ Recibiendo tablero del Anfitrión...";
-        setTimeout(() => {
-            if (tableroAnimales.length === 0) {
-                dataChannel.send(JSON.stringify({ tipo: 'pedir_tablero' }));
+        document.getElementById('status').innerText = "⏳ Sincronizando tablero con el invitado...";
+
+        // Enviamos la baraja numérica cada 1 segundo hasta que el invitado confirme que la recibió
+        const enviarBaraja = () => {
+            if (tableroSincronizado) {
+                clearInterval(intervaloSync);
+                return;
             }
-        }, 1200);
+            dataChannel.send(JSON.stringify({ tipo: 'init_baraja', ids: indicesBaraja }));
+        };
+        enviarBaraja();
+        intervaloSync = setInterval(enviarBaraja, 1000);
+    } else {
+        document.getElementById('status').innerText = "⏳ Esperando tablero del Anfitrión...";
+        intervaloSync = setInterval(() => {
+            if (tableroSincronizado) {
+                clearInterval(intervaloSync);
+                return;
+            }
+            dataChannel.send(JSON.stringify({ tipo: 'pedir_baraja' }));
+        }, 1000);
     }
 }
 
-function generarBarajaMezclada() {
-    const baraja = [...ANIMALES_50, ...ANIMALES_50];
-    for (let i = baraja.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [baraja[i], baraja[j]] = [baraja[j], baraja[i]];
+function generarIndicesMezclados() {
+    const lista = [];
+    for (let i = 0; i < 50; i++) {
+        lista.push(i, i);
     }
-    return baraja;
+    for (let i = lista.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [lista[i], lista[j]] = [lista[j], lista[i]];
+    }
+    return lista;
 }
 
 function dibujarTablero() {
@@ -75,11 +91,11 @@ function actualizarEstadoTexto() {
     }
 }
 function alPulsarCarta(idx) {
-    if (!miTurno || bloqueoToque || estadoCasillas[idx] !== 0 || seleccionadas.includes(idx)) return;
+    if (!tableroSincronizado || !miTurno || bloqueoToque || estadoCasillas[idx] !== 0 || seleccionadas.includes(idx)) return;
 
     voltearVisual(idx, true);
     seleccionadas.push(idx);
-    memoriaBot[idx] = tableroAnimales[idx];
+    memoriaBot[idx] = indicesBaraja[idx];
 
     if (modoJuego !== 'solo') {
         dataChannel.send(JSON.stringify({ tipo: 'voltear', idx: idx }));
@@ -96,7 +112,7 @@ function voltearVisual(idx, mostrar) {
     if (!carta) return;
     if (mostrar) {
         carta.classList.add('volteada');
-        carta.innerText = tableroAnimales[idx];
+        carta.innerText = ANIMALES_50[indicesBaraja[idx]];
     } else {
         carta.classList.remove('volteada');
         carta.innerText = '';
@@ -104,7 +120,7 @@ function voltearVisual(idx, mostrar) {
 }
 
 function evaluarPareja(idx1, idx2, jugadorQueTiro) {
-    const esPareja = tableroAnimales[idx1] === tableroAnimales[idx2];
+    const esPareja = indicesBaraja[idx1] === indicesBaraja[idx2];
 
     if (esPareja) {
         if (typeof reproducirSonido === 'function') reproducirSonido('impacto');
@@ -117,7 +133,7 @@ function evaluarPareja(idx1, idx2, jugadorQueTiro) {
             if (c) {
                 c.classList.remove('volteada');
                 c.classList.add(claseColor);
-                c.innerText = tableroAnimales[i];
+                c.innerText = ANIMALES_50[indicesBaraja[i]];
             }
         });
 
@@ -173,7 +189,7 @@ function turnoBotCaritas() {
     for (let i = 0; i < libres.length; i++) {
         for (let j = i + 1; j < libres.length; j++) {
             const a = libres[i], b = libres[j];
-            if (memoriaBot[a] && memoriaBot[a] === memoriaBot[b]) {
+            if (memoriaBot[a] !== undefined && memoriaBot[a] === memoriaBot[b]) {
                 parEncontrado = [a, b];
                 break;
             }
@@ -183,7 +199,7 @@ function turnoBotCaritas() {
 
     const c1 = parEncontrado ? parEncontrado[0] : libres[Math.floor(Math.random() * libres.length)];
     voltearVisual(c1, true);
-    memoriaBot[c1] = tableroAnimales[c1];
+    memoriaBot[c1] = indicesBaraja[c1];
 
     setTimeout(() => {
         let c2 = parEncontrado ? parEncontrado[1] : null;
@@ -192,7 +208,7 @@ function turnoBotCaritas() {
             c2 = restantes[Math.floor(Math.random() * restantes.length)];
         }
         voltearVisual(c2, true);
-        memoriaBot[c2] = tableroAnimales[c2];
+        memoriaBot[c2] = indicesBaraja[c2];
         evaluarPareja(c1, c2, 2);
     }, 650);
 }
@@ -219,17 +235,29 @@ function finalizarPartidaCaritas() {
 }
 
 function procesarMensajeJuego(msg) {
-    if (msg.tipo === 'init_tablero') {
-        tableroAnimales = msg.baraja;
-        dibujarTablero();
-        miTurno = false;
-        actualizarEstadoTexto();
-    } else if (msg.tipo === 'pedir_tablero' && esAnfitrion && tableroAnimales.length > 0) {
-        dataChannel.send(JSON.stringify({ tipo: 'init_tablero', baraja: tableroAnimales }));
+    if (msg.tipo === 'init_baraja' && !esAnfitrion) {
+        if (!tableroSincronizado) {
+            indicesBaraja = msg.ids;
+            dibujarTablero();
+            tableroSincronizado = true;
+            miTurno = false;
+            actualizarEstadoTexto();
+        }
+        dataChannel.send(JSON.stringify({ tipo: 'baraja_ok' }));
+    } else if (msg.tipo === 'baraja_ok' && esAnfitrion) {
+        if (!tableroSincronizado) {
+            tableroSincronizado = true;
+            miTurno = true;
+            actualizarEstadoTexto();
+        }
+    } else if (msg.tipo === 'pedir_baraja' && esAnfitrion && indicesBaraja.length === 100) {
+        dataChannel.send(JSON.stringify({ tipo: 'init_baraja', ids: indicesBaraja }));
     } else if (msg.tipo === 'voltear') {
+        if (seleccionadas.includes(msg.idx)) return;
         voltearVisual(msg.idx, true);
         seleccionadas.push(msg.idx);
         if (seleccionadas.length === 2) {
+            bloqueoToque = true;
             evaluarPareja(seleccionadas[0], seleccionadas[1], esAnfitrion ? 2 : 1);
         }
     }
