@@ -3,13 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Caritas 10x10</title>
-    <link rel="stylesheet" href="../shared/css/base.css?v=1">
-    <link rel="stylesheet" href="css/caritas.css?v=1">
+    <title>Caritas</title>
+    <link rel="stylesheet" href="../shared/css/base.css?v=2">
+    <link rel="stylesheet" href="css/caritas.css?v=2">
 </head>
 <body>
 
     <div id="status">🐾 Preparando tablero...</div>
+
+    <!-- Modal previo para elegir tamaño antes de empezar -->
+    <div id="modal-nivel-previo" class="modal-screen" style="z-index: 8000;">
+        <div class="modal-title" style="font-size:1.6em; color:#38bdf8;">🦁 TAMAÑO DEL TABLERO</div>
+        <div id="contenido-nivel-previo" style="width:100%; max-width:320px;">
+            <p style="color:#cbd5e1; margin-bottom:14px;">Elige el nivel para empezar:</p>
+            <button type="button" class="btn-menu" onclick="confirmarNivelCaritas(1)">Nivel 1 • 6x6 (18 parejas)</button>
+            <button type="button" class="btn-menu" onclick="confirmarNivelCaritas(2)">Nivel 2 • 7x7 (24 parejas)</button>
+            <button type="button" class="btn-menu local" onclick="confirmarNivelCaritas(3)">Nivel 3 • 8x8 (32 parejas)</button>
+            <button type="button" class="btn-menu internet" onclick="confirmarNivelCaritas(4)">Nivel 4 • 9x9 (40 parejas)</button>
+            <button type="button" class="btn-menu" style="background:#dc2626;" onclick="confirmarNivelCaritas(5)">Nivel 5 • 10x10 (50 parejas)</button>
+        </div>
+    </div>
 
     <!-- Marcador Azul (Anfitrión) vs Rojo (Invitado/Bot) -->
     <div class="marcador-caritas">
@@ -21,8 +34,8 @@
         </div>
     </div>
 
-    <!-- Tablero 10x10 con casillas verticales rígidas -->
-    <div id="grid-caritas" class="grid-10x10"></div>
+    <!-- Tablero dinámico (6x6 hasta 10x10) -->
+    <div id="grid-caritas" class="grid-caritas"></div>
 
     <!-- Pantalla final -->
     <div id="game-over-screen" class="modal-screen" style="display: none; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(3px);">
@@ -31,8 +44,8 @@
         <button type="button" class="btn-menu" onclick="window.parent.cerrarJuegoActual(true)">🎮 Elegir otro juego</button>
     </div>
 
-    <script src="../shared/js/audio.js?v=1"></script>
-    <script src="../shared/js/bridge-juego.js?v=1"></script>
-    <script src="js/caritas.js?v=1"></script>
+    <script src="../shared/js/audio.js?v=2"></script>
+    <script src="../shared/js/bridge-juego.js?v=2"></script>
+    <script src="js/caritas.js?v=2"></script>
 </body>
 </html>

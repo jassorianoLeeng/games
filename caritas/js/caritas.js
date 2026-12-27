@@ -2,6 +2,14 @@ const params = new URLSearchParams(window.location.search);
 const modoJuego = params.get('modo') || 'solo';
 const esAnfitrion = params.get('anfitrion') === '1';
 
+const NIVELES_CARITAS = {
+    1: { lado: 6, parejas: 18, font: 'clamp(1.4rem, 7vw, 1.9rem)' },
+    2: { lado: 7, parejas: 24, font: 'clamp(1.25rem, 6vw, 1.7rem)' },
+    3: { lado: 8, parejas: 32, font: 'clamp(1.1rem, 5.2vw, 1.5rem)' },
+    4: { lado: 9, parejas: 40, font: 'clamp(1.0rem, 4.7vw, 1.35rem)' },
+    5: { lado: 10, parejas: 50, font: 'clamp(0.95rem, 4.3vw, 1.25rem)' }
+};
+
 const ANIMALES_50 = [
     '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯',
     '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', '🐧', '🐦', '🐤', '🦆',
@@ -10,8 +18,11 @@ const ANIMALES_50 = [
     '🦀', '🐡', '🐠', '🐟', '🐬', '🐳', '🦈', '🐊', '🦓', '🦍'
 ];
 
-let indicesBaraja = []; // Array de 100 números (0..49) idénticos en ambos dispositivos
-let estadoCasillas = Array(100).fill(0); // 0: oculta, 1: azul, 2: rojo
+let ladoActual = 8;
+let totalCasillas = 64;
+let totalParejas = 32;
+let indicesBaraja = []; // -1 representa la casilla central bloqueada en tableros impares (7x7 y 9x9)
+let estadoCasillas = []; // 0: oculta, 1: azul, 2: rojo, -1: centro bloqueado
 let seleccionadas = [];
 let bloqueoToque = false;
 let tableroSincronizado = false;
@@ -22,31 +33,27 @@ let memoriaBot = {};
 let intervaloSync = null;
 
 function init() {
+    const modalNivel = document.getElementById('modal-nivel-previo');
+    const contNivel = document.getElementById('contenido-nivel-previo');
+
     if (modoJuego === 'solo') {
         document.getElementById('label-j1').innerText = 'Tú (Azul)';
         document.getElementById('label-j2').innerText = 'Bot (Rojo)';
-        indicesBaraja = generarIndicesMezclados();
-        dibujarTablero();
-        tableroSincronizado = true;
-        miTurno = true;
-        actualizarEstadoTexto();
+        if (modalNivel) modalNivel.style.display = 'flex';
+        document.getElementById('status').innerText = "⏱️ Elige tamaño del tablero...";
     } else if (esAnfitrion) {
-        indicesBaraja = generarIndicesMezclados();
-        dibujarTablero();
-        document.getElementById('status').innerText = "⏳ Sincronizando tablero con el invitado...";
-
-        // Enviamos la baraja numérica cada 1 segundo hasta que el invitado confirme que la recibió
-        const enviarBaraja = () => {
-            if (tableroSincronizado) {
-                clearInterval(intervaloSync);
-                return;
-            }
-            dataChannel.send(JSON.stringify({ tipo: 'init_baraja', ids: indicesBaraja }));
-        };
-        enviarBaraja();
-        intervaloSync = setInterval(enviarBaraja, 1000);
+        if (modalNivel) modalNivel.style.display = 'flex';
+        document.getElementById('status').innerText = "👑 Elige el nivel para empezar...";
     } else {
-        document.getElementById('status').innerText = "⏳ Esperando tablero del Anfitrión...";
+        if (modalNivel) modalNivel.style.display = 'flex';
+        if (contNivel) {
+            contNivel.innerHTML = `
+                <p style="color:#f8fafc; font-size:1.1em; margin:20px 0;">
+                    ⏳ <strong>Esperando a que el Anfitrión elija el tamaño del tablero...</strong>
+                </p>
+            `;
+        }
+        document.getElementById('status').innerText = "⏳ Esperando nivel del Anfitrión...";
         intervaloSync = setInterval(() => {
             if (tableroSincronizado) {
                 clearInterval(intervaloSync);
@@ -57,32 +64,93 @@ function init() {
     }
 }
 
-function generarIndicesMezclados() {
-    const lista = [];
-    for (let i = 0; i < 50; i++) {
-        lista.push(i, i);
+function confirmarNivelCaritas(nivelElegido) {
+    const cfg = NIVELES_CARITAS[nivelElegido] || NIVELES_CARITAS[3];
+    ladoActual = cfg.lado;
+    totalParejas = cfg.parejas;
+    totalCasillas = ladoActual * ladoActual;
+    indicesBaraja = generarIndicesMezclados(ladoActual, totalParejas);
+
+    const modalNivel = document.getElementById('modal-nivel-previo');
+    if (modalNivel) modalNivel.style.display = 'none';
+
+    dibujarTablero(ladoActual, cfg.font);
+
+    if (modoJuego === 'solo') {
+        tableroSincronizado = true;
+        miTurno = true;
+        actualizarEstadoTexto();
+    } else {
+        document.getElementById('status').innerText = "⏳ Sincronizando tablero con el invitado...";
+        const enviarBaraja = () => {
+            if (tableroSincronizado) {
+                clearInterval(intervaloSync);
+                return;
+            }
+            dataChannel.send(JSON.stringify({
+                tipo: 'init_baraja',
+                nivel: nivelElegido,
+                ids: indicesBaraja
+            }));
+        };
+        enviarBaraja();
+        intervaloSync = setInterval(enviarBaraja, 1000);
     }
+}
+
+function generarIndicesMezclados(lado, numParejas) {
+    // Elegimos 'numParejas' animales distintos al azar de los 50 disponibles
+    const pool = [...Array(50).keys()];
+    for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const elegidos = pool.slice(0, numParejas);
+
+    const lista = [];
+    elegidos.forEach(id => lista.push(id, id));
+
     for (let i = lista.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [lista[i], lista[j]] = [lista[j], lista[i]];
     }
+
+    // Si el tablero es impar (7x7 o 9x9), insertamos -1 justo en el centro
+    if ((lado * lado) % 2 !== 0) {
+        const idxCentro = Math.floor((lado * lado) / 2);
+        lista.splice(idxCentro, 0, -1);
+    }
+
     return lista;
 }
 
-function dibujarTablero() {
+function dibujarTablero(lado, fontSize) {
     const grid = document.getElementById('grid-caritas');
+    grid.style.gridTemplateColumns = `repeat(${lado}, 1fr)`;
+    grid.style.gridTemplateRows = `repeat(${lado}, 1fr)`;
     grid.innerHTML = '';
-    for (let i = 0; i < 100; i++) {
+
+    estadoCasillas = Array(lado * lado).fill(0);
+
+    for (let i = 0; i < lado * lado; i++) {
         const div = document.createElement('div');
         div.className = 'carta';
         div.dataset.idx = i;
-        div.addEventListener('click', () => alPulsarCarta(i));
+        div.style.fontSize = fontSize;
+
+        if (indicesBaraja[i] === -1) {
+            estadoCasillas[i] = -1;
+            div.classList.add('bloqueada-centro');
+            div.innerText = '⭐';
+        } else {
+            div.addEventListener('click', () => alPulsarCarta(i));
+        }
         grid.appendChild(div);
     }
 }
 
 function actualizarEstadoTexto() {
-    if (puntosAzul + puntosRojo === 50) return;
+    if (puntosAzul + puntosRojo === totalParejas) return;
     const st = document.getElementById('status');
     if (miTurno) {
         st.innerText = esAnfitrion ? "🔵 ¡Tu turno! Levanta 2 caritas" : "🔴 ¡Tu turno! Levanta 2 caritas";
@@ -146,7 +214,7 @@ function evaluarPareja(idx1, idx2, jugadorQueTiro) {
         seleccionadas = [];
         bloqueoToque = false;
 
-        if (puntosAzul + puntosRojo === 50) {
+        if (puntosAzul + puntosRojo === totalParejas) {
             finalizarPartidaCaritas();
             return;
         }
@@ -177,10 +245,10 @@ function evaluarPareja(idx1, idx2, jugadorQueTiro) {
 }
 
 function turnoBotCaritas() {
-    if (miTurno || puntosAzul + puntosRojo === 50) return;
+    if (miTurno || puntosAzul + puntosRojo === totalParejas) return;
 
     const libres = [];
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < totalCasillas; i++) {
         if (estadoCasillas[i] === 0) libres.push(i);
     }
     if (libres.length < 2) return;
@@ -237,8 +305,16 @@ function finalizarPartidaCaritas() {
 function procesarMensajeJuego(msg) {
     if (msg.tipo === 'init_baraja' && !esAnfitrion) {
         if (!tableroSincronizado) {
+            const cfg = NIVELES_CARITAS[msg.nivel] || NIVELES_CARITAS[3];
+            ladoActual = cfg.lado;
+            totalParejas = cfg.parejas;
+            totalCasillas = ladoActual * ladoActual;
             indicesBaraja = msg.ids;
-            dibujarTablero();
+
+            const modalNivel = document.getElementById('modal-nivel-previo');
+            if (modalNivel) modalNivel.style.display = 'none';
+
+            dibujarTablero(ladoActual, cfg.font);
             tableroSincronizado = true;
             miTurno = false;
             actualizarEstadoTexto();
@@ -250,8 +326,9 @@ function procesarMensajeJuego(msg) {
             miTurno = true;
             actualizarEstadoTexto();
         }
-    } else if (msg.tipo === 'pedir_baraja' && esAnfitrion && indicesBaraja.length === 100) {
-        dataChannel.send(JSON.stringify({ tipo: 'init_baraja', ids: indicesBaraja }));
+    } else if (msg.tipo === 'pedir_baraja' && esAnfitrion && indicesBaraja.length > 0) {
+        const nivelActual = Object.keys(NIVELES_CARITAS).find(k => NIVELES_CARITAS[k].lado === ladoActual) || 3;
+        dataChannel.send(JSON.stringify({ tipo: 'init_baraja', nivel: nivelActual, ids: indicesBaraja }));
     } else if (msg.tipo === 'voltear') {
         if (seleccionadas.includes(msg.idx)) return;
         voltearVisual(msg.idx, true);
