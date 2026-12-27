@@ -112,3 +112,48 @@ function obtenerURLBase() {
     }
     return obtenerURLBaseLocal();
 }
+
+// Compresión ultra-ligera para que WhatsApp NO corte el enlace azul
+function empaquetarOfertaLigera(desc) {
+    const lineas = desc.sdp.split('\r\n');
+    const oLine = (lineas.find(l => l.startsWith('o=')) || 'o=- 0 0 IN IP4 127.0.0.1');
+    const ufrag = (lineas.find(l => l.startsWith('a=ice-ufrag:')) || '').split(':')[1] || '';
+    const pwd = (lineas.find(l => l.startsWith('a=ice-pwd:')) || '').split(':')[1] || '';
+    const fp = (lineas.find(l => l.startsWith('a=fingerprint:')) || '').split(' ')[1] || '';
+
+    // Solo enviamos candidatos IPv4 UDP públicos (srflx) o locales válidos, evitando IPv6 largos
+    const cands = lineas
+        .filter(l => l.startsWith('a=candidate') && l.toLowerCase().includes('udp') && !l.includes(':'))
+        .map(l => l.replace('a=candidate:', ''))
+        .join(';');
+
+    return encodeURIComponent(`O|${oLine}|${ufrag}|${pwd}|${fp}|${cands}`);
+}
+
+function desempaquetarOfertaLigera(token) {
+    const texto = decodeURIComponent(token);
+    if (!texto.startsWith('O|')) return desempaquetarSDP(token);
+
+    const [, oLine, ufrag, pwd, fp, candsStr] = texto.split('|');
+    const cands = candsStr.split(';').filter(Boolean);
+
+    let puerto = '9', ip = '0.0.0.0';
+    if (cands.length > 0) {
+        const p = cands[0].split(' ');
+        if (p.length >= 6) { ip = p[4]; puerto = p[5]; }
+    }
+
+    const sdpLineas = [
+        'v=0', oLine, 's=-', 't=0 0',
+        'a=group:BUNDLE 0', 'a=msid-semantic: WMS',
+        `m=application ${puerto} UDP/DTLS/SCTP webrtc-datachannel`,
+        `c=IN IP4 ${ip}`,
+        `a=ice-ufrag:${ufrag}`, `a=ice-pwd:${pwd}`,
+        'a=ice-options:trickle',
+        `a=fingerprint:sha-256 ${fp}`,
+        'a=setup:actpass', 'a=mid:0', 'a=sctp-port:5000'
+    ];
+    cands.forEach(c => sdpLineas.push('a=candidate:' + c));
+    sdpLineas.push('');
+    return { type: 'offer', sdp: sdpLineas.join('\r\n') };
+}
