@@ -1,10 +1,12 @@
 /* =========================================================
-   CONEXIÓN MODO INTERNET (PEERJS CON STUN + LOBBY MQTT WS)
+   CONEXIÓN MODO INTERNET (PEERJS P2P + RESPALDO MQTT WS)
    ========================================================= */
 
 let peerJSInstancia = null;
 let connPeerJS = null;
 let wsMQTT = null;
+let codigoSalaActual = null;
+let usandoRespaldoWS = false;
 
 const PREFIJO_SALA_PEER = 'jassorianoleeng-sala-';
 const TOPICO_LOBBY = 'jassorianoleeng/games/lobby/v1';
@@ -16,30 +18,37 @@ function obtenerConfigPeerJS() {
     const stun2 = 'stun:' + 'stun1.l.' + 'google.com:19302';
     return {
         debug: 1,
-        config: {
-            iceServers: [
-                { urls: stun1 },
-                { urls: stun2 }
-            ]
-        }
+        config: { iceServers: [{ urls: stun1 }, { urls: stun2 }] }
     };
 }
 
-function enlazarCanalPeerJS(conexion) {
+function enlazarCanalPeerJS(conexion, codigoSala) {
     connPeerJS = conexion;
+    codigoSalaActual = codigoSala;
+    usandoRespaldoWS = false;
+    let canalYaAbierto = false;
 
     window.dataChannel = {
         readyState: 'open',
         send: function (str) {
-            if (connPeerJS && connPeerJS.open) {
+            if (!usandoRespaldoWS && connPeerJS && connPeerJS.open) {
                 connPeerJS.send(str);
+            } else if (wsMQTT && wsMQTT.readyState === WebSocket.OPEN) {
+                const obj = (typeof str === 'string') ? JSON.parse(str) : str;
+                publicarMQTT(wsMQTT, `jassorianoleeng/games/sala/${codigoSalaActual}`, {
+                    emisor: miTurno ? 'host' : 'guest',
+                    payload: obj
+                });
             }
         }
     };
 
-    const alAbrirCanal = () => {
-        if (wsMQTT) wsMQTT.close();
-        if (connPeerJS.peerConnection) {
+    const entrarASalaConectada = (modoUsado) => {
+        if (canalYaAbierto) return;
+        canalYaAbierto = true;
+        usandoRespaldoWS = (modoUsado === 'ws');
+
+        if (connPeerJS && connPeerJS.peerConnection) {
             window.peerConnection = connPeerJS.peerConnection;
         }
 
@@ -53,13 +62,15 @@ function enlazarCanalPeerJS(conexion) {
         }
     };
 
+    // 1. Intento P2P directo (PeerJS)
     if (connPeerJS.open) {
-        alAbrirCanal();
+        entrarASalaConectada('p2p');
     } else {
-        connPeerJS.on('open', alAbrirCanal);
+        connPeerJS.on('open', () => entrarASalaConectada('p2p'));
     }
 
     connPeerJS.on('data', (data) => {
+        if (usandoRespaldoWS) return;
         try {
             const msg = (typeof data === 'string') ? JSON.parse(data) : data;
             if (msg.tipo === 'iniciar_20s' && typeof arrancarCuentaAtras20Segundos === 'function') {
@@ -70,15 +81,39 @@ function enlazarCanalPeerJS(conexion) {
         } catch (e) { }
     });
 
-    connPeerJS.on('close', () => {
-        alert("⚠️ Se ha perdido la conexión con el rival.");
-    });
-}
+    // 2. Si a los 3.5 segundos la red móvil 4G/5G bloquea el P2P directo, activamos el túnel relé WS al instante
+    setTimeout(() => {
+        if (canalYaAbierto) return;
+        iniciarBusMQTT(
+            (ws) => {
+                suscribirMQTT(ws, `jassorianoleeng/games/sala/${codigoSalaActual}`);
+                entrarASalaConectada('ws');
+            },
+            (paquete) => {
+                if (!usandoRespaldoWS || !paquete || !paquete.payload) return;
+                const soyHost = miTurno;
+                if ((soyHost && paquete.emisor === 'host') || (!soyHost && paquete.emisor === 'guest')) return;
 
+                const msg = paquete.payload;
+                if (msg.tipo === 'iniciar_20s' && typeof arrancarCuentaAtras20Segundos === 'function') {
+                    arrancarCuentaAtras20Segundos();
+                } else if (typeof procesarMensajeJuego === 'function') {
+                    procesarMensajeJuego(msg);
+                }
+            }
+        );
+    }, 3500);
+}
 function iniciarBusMQTT(alConectar, alRecibirMensaje) {
+    if (wsMQTT && wsMQTT.readyState === WebSocket.OPEN) {
+        if (alConectar) alConectar(wsMQTT);
+        wsMQTT._onMsgCustom = alRecibirMensaje;
+        return;
+    }
     if (wsMQTT) wsMQTT.close();
     wsMQTT = new WebSocket(URL_BROKER_WS, 'mqtt');
     wsMQTT.binaryType = 'arraybuffer';
+    wsMQTT._onMsgCustom = alRecibirMensaje;
 
     wsMQTT.onopen = () => {
         const clientId = 'jg_' + Math.random().toString(36).substring(2, 10);
@@ -93,13 +128,13 @@ function iniciarBusMQTT(alConectar, alRecibirMensaje) {
         if (tipoPaquete === 2 && alConectar) {
             alConectar(wsMQTT);
         }
-        if (tipoPaquete === 3 && alRecibirMensaje) {
+        if (tipoPaquete === 3 && wsMQTT._onMsgCustom) {
             const texto = new TextDecoder().decode(bytes);
             const inicioJson = texto.indexOf('{');
             const finJson = texto.lastIndexOf('}');
             if (inicioJson !== -1 && finJson !== -1) {
                 try {
-                    alRecibirMensaje(JSON.parse(texto.substring(inicioJson, finJson + 1)));
+                    wsMQTT._onMsgCustom(JSON.parse(texto.substring(inicioJson, finJson + 1)));
                 } catch (e) { }
             }
         }
@@ -112,14 +147,23 @@ function publicarMQTT(ws, topico, objetoJson) {
     const topBytes = new TextEncoder().encode(topico);
     const msgBytes = new TextEncoder().encode(msgStr);
     const remLen = 2 + topBytes.length + msgBytes.length;
-    if (remLen > 127) return;
-    const packet = new Uint8Array(2 + remLen);
-    packet[0] = 0x30;
-    packet[1] = remLen;
-    packet[2] = 0x00;
-    packet[3] = topBytes.length;
-    packet.set(topBytes, 4);
-    packet.set(msgBytes, 4 + topBytes.length);
+
+    // Soporta mensajes de hasta 16 KB (codificación multi-byte MQTT)
+    const header = [0x30];
+    let x = remLen;
+    do {
+        let encodedByte = x % 128;
+        x = Math.floor(x / 128);
+        if (x > 0) encodedByte = encodedByte | 128;
+        header.push(encodedByte);
+    } while (x > 0);
+
+    const packet = new Uint8Array(header.length + remLen);
+    packet.set(header, 0);
+    packet[header.length] = 0x00;
+    packet[header.length + 1] = topBytes.length;
+    packet.set(topBytes, header.length + 2);
+    packet.set(msgBytes, header.length + 2 + topBytes.length);
     ws.send(packet);
 }
 
@@ -136,6 +180,7 @@ function suscribirMQTT(ws, topico) {
     packet[6 + topBytes.length] = 0x00;
     ws.send(packet);
 }
+
 // 1. ANFITRIÓN
 function crearOfertaInternet() {
     miTurno = true;
@@ -164,7 +209,7 @@ function crearOfertaInternet() {
             const anunciar = () => publicarMQTT(ws, TOPICO_LOBBY, { c: codigoSala, n: nombreAnfitrion });
             anunciar();
             window.intervaloLatidoSala = setInterval(() => {
-                if (connPeerJS && connPeerJS.open) {
+                if (usandoRespaldoWS || (connPeerJS && connPeerJS.open)) {
                     clearInterval(window.intervaloLatidoSala);
                     return;
                 }
@@ -177,7 +222,7 @@ function crearOfertaInternet() {
         clearInterval(window.intervaloLatidoSala);
         const estadoEl = document.getElementById('estado-sala-net');
         if (estadoEl) estadoEl.innerText = "✅ ¡Rival conectado! Abriendo túnel de datos...";
-        enlazarCanalPeerJS(conexionEntrante);
+        enlazarCanalPeerJS(conexionEntrante, codigoSala);
     });
 
     peerJSInstancia.on('error', (err) => {
@@ -256,7 +301,7 @@ function conectarConPeerJS(codigoDirecto = null) {
             reliable: true,
             serialization: 'json'
         });
-        enlazarCanalPeerJS(conexion);
+        enlazarCanalPeerJS(conexion, codigo);
     });
 
     peerJSInstancia.on('error', (err) => {
