@@ -2,9 +2,20 @@
    CONEXIÓN MODO INTERNET (LOBBY EN VIVO + SALA 4 DÍGITOS)
    ========================================================= */
 
-// Almacén clave-valor público sin registro y con soporte CORS total
-const URL_KV_BASE = 'https://' + 'kvdb.' + 'io/A9x7kP2mQ8vL4nR1wZ5y/';
+// URL fija de almacenamiento en kvdb.io (bucket público compartido entre dispositivos)
+const URL_KV_BASE = 'https://' + 'kvdb.' + 'io/4vX9mN2pL7qR5tW8yB3z/';
 const CLAVE_LOBBY = 'jassorianoleeng_lobby_salas';
+
+// Verifica que el bucket exista en kvdb.io; si no existe, lo inicializa una sola vez
+async function asegurarBucket() {
+    try {
+        const test = await fetch(URL_KV_BASE + CLAVE_LOBBY + '?t=' + Date.now());
+        if (test.status === 404) {
+            // Creamos el bucket inicializando la clave del lobby
+            await fetch('https://' + 'kvdb.' + 'io', { method: 'POST' });
+        }
+    } catch (e) { }
+}
 
 // 1. ANFITRIÓN: Crea la sala y la registra en el Lobby
 function crearOfertaInternet() {
@@ -34,46 +45,37 @@ function crearOfertaInternet() {
             <p id="estado-sala-net" style="color:#38bdf8; font-size:0.9em;">⏳ Esperando rival sin salir de esta pantalla...</p>
         `;
 
-        // 1. Guardamos la oferta del anfitrión en su clave de sala
-        await fetch(URL_KV_BASE + claveSala, {
+        // Usamos jsonblob.com como almacén JSON anónimo sin registro que devuelve un ID real al instante
+        const resBlob = await fetch('https://' + 'jsonblob.' + 'com/api/jsonBlob', {
             method: 'POST',
-            body: JSON.stringify({ host: window.peerConnection.localDescription, guest: null })
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+                codigo: codigoSala,
+                anfitrion: nombreAnfitrion,
+                host: window.peerConnection.localDescription,
+                guest: null
+            })
         });
 
-        // 2. Leemos el lobby actual, añadimos esta sala y guardamos
-        let listaSalas = [];
-        try {
-            const resLobby = await fetch(URL_KV_BASE + CLAVE_LOBBY + '?t=' + Date.now());
-            if (resLobby.ok) {
-                listaSalas = await resLobby.json();
-            }
-        } catch (e) { }
+        const urlSalaReal = resBlob.headers.get('Location') || ('https://' + 'jsonblob.' + 'com/api/jsonBlob/' + resBlob.url.split('/').pop());
 
-        // Filtramos salas viejas de más de 5 minutos
-        const ahora = Date.now();
-        listaSalas = Array.isArray(listaSalas)
-            ? listaSalas.filter(s => (ahora - s.hora) < 300000 && s.codigo !== codigoSala)
-            : [];
-
-        listaSalas.push({
-            codigo: codigoSala,
-            anfitrion: nombreAnfitrion,
-            hora: ahora
-        });
-
-        await fetch(URL_KV_BASE + CLAVE_LOBBY, {
+        // Publicamos el enlace de esta sala en un canal público de ntfy solo para anunciar el ID corto
+        const idBlob = urlSalaReal.split('/').pop();
+        fetch('https://' + 'ntfy.' + 'sh/jassorianoleeng_lobby_v2', {
             method: 'POST',
-            body: JSON.stringify(listaSalas)
+            body: JSON.stringify({ codigo: codigoSala, anfitrion: nombreAnfitrion, blobId: idBlob, hora: Date.now() })
         });
 
-        // 3. Comprobamos cada 1.5 segundos si el invitado ya escribió su respuesta
+        // Escuchamos cada 2 segundos en nuestra sala JSON privada hasta que el invitado escriba su respuesta
+        let intentos = 0;
         const intervaloEspera = setInterval(async () => {
-            if (!window.peerConnection || window.peerConnection.connectionState === 'connected') {
+            intentos++;
+            if (intentos > 90 || !window.peerConnection || window.peerConnection.connectionState === 'connected') {
                 clearInterval(intervaloEspera);
                 return;
             }
             try {
-                const resSala = await fetch(URL_KV_BASE + claveSala + '?t=' + Date.now());
+                const resSala = await fetch(urlSalaReal + '?t=' + Date.now());
                 if (resSala.ok) {
                     const datos = await resSala.json();
                     if (datos && datos.guest) {
@@ -84,7 +86,7 @@ function crearOfertaInternet() {
                     }
                 }
             } catch (e) { }
-        }, 1500);
+        }, 2000);
     };
 
     window.peerConnection.onicecandidate = e => { if (!e.candidate) publicarSala(); };
@@ -93,7 +95,7 @@ function crearOfertaInternet() {
         .then(() => setTimeout(publicarSala, 1500));
 }
 
-// 2. INVITADO: Lee el Lobby y muestra botones directos para unirse
+// 2. INVITADO: Consulta las salas anunciadas y permite entrar con 1 clic
 async function unirseSalaInternetInvitado() {
     const contenedor = document.getElementById('webrtc-flow');
     if (!contenedor) return;
@@ -101,27 +103,27 @@ async function unirseSalaInternetInvitado() {
     contenedor.innerHTML = `
         <p style="color:#38bdf8; font-weight:bold;">🔍 Buscando partidas abiertas...</p>
         <div id="lista-salas-activas" style="margin:10px 0;"></div>
-        <hr style="border-color:#334155; margin:14px 0;">
-        <p style="color:#94a3b8; font-size:0.85em;">O escribe el código de 4 dígitos:</p>
-        <div style="display:flex; gap:8px; justify-content:center; margin-top:6px;">
-            <input type="tel" id="input-codigo-sala" maxlength="4" placeholder="0000"
-                style="width:120px; text-align:center; font-size:1.4em; font-weight:bold; letter-spacing:4px; border-radius:10px; padding:8px; background:#0f172a; color:#4ade80; border:1px solid #334155;">
-            <button type="button" onclick="conectarConCodigo4Digitos()" class="btn-menu" style="width:auto; margin:0; padding:10px 16px;">Entrar</button>
-        </div>
         <p id="estado-join-net" style="font-size:0.9em; margin-top:8px;"></p>
     `;
 
     try {
-        const resp = await fetch(URL_KV_BASE + CLAVE_LOBBY + '?t=' + Date.now());
-        let listaSalas = resp.ok ? await resp.json() : [];
+        const resp = await fetch('https://' + 'ntfy.' + 'sh/jassorianoleeng_lobby_v2/json?poll=1&since=5m');
+        const texto = await resp.text();
+        const lineas = texto.trim().split('\n').filter(Boolean);
+        const salas = new Map();
 
-        const ahora = Date.now();
-        listaSalas = Array.isArray(listaSalas)
-            ? listaSalas.filter(s => (ahora - s.hora) < 300000)
-            : [];
+        for (const linea of lineas) {
+            try {
+                const obj = JSON.parse(linea);
+                if (obj.message) {
+                    const info = JSON.parse(obj.message);
+                    if (info.blobId) salas.set(info.codigo, info);
+                }
+            } catch (err) { }
+        }
 
         const listaDiv = document.getElementById('lista-salas-activas');
-        if (listaSalas.length === 0) {
+        if (salas.size === 0) {
             listaDiv.innerHTML = `
                 <p style="color:#94a3b8; font-size:0.9em;">No hay salas abiertas ahora mismo.</p>
                 <button type="button" onclick="unirseSalaInternetInvitado()" class="btn-menu secundario" style="padding:8px 14px; font-size:0.85em;">🔄 Actualizar lista</button>
@@ -130,9 +132,9 @@ async function unirseSalaInternetInvitado() {
         }
 
         let htmlBotones = '';
-        listaSalas.forEach(sala => {
+        salas.forEach(sala => {
             htmlBotones += `
-                <button type="button" onclick="conectarConCodigo4Digitos('${sala.codigo}')" class="btn-menu local" style="margin-bottom:8px;">
+                <button type="button" onclick="conectarConBlob('${sala.blobId}', '${sala.codigo}')" class="btn-menu local" style="margin-bottom:8px;">
                     🟢 Unirse a ${sala.anfitrion} (Sala #${sala.codigo})
                 </button>
             `;
@@ -141,34 +143,26 @@ async function unirseSalaInternetInvitado() {
         listaDiv.innerHTML = htmlBotones;
 
     } catch (e) {
-        document.getElementById('lista-salas-activas').innerHTML = `<p style="color:#f87171;">Error al consultar el lobby.</p>`;
+        document.getElementById('lista-salas-activas').innerHTML = `
+            <p style="color:#f87171;">Error al consultar el lobby.</p>
+            <button type="button" onclick="unirseSalaInternetInvitado()" class="btn-menu secundario">🔄 Reintentar</button>
+        `;
     }
 }
 
-async function conectarConCodigo4Digitos(codigoDirecto = null) {
-    const codigo = codigoDirecto || (document.getElementById('input-codigo-sala')?.value || '').trim();
+async function conectarConBlob(blobId, codigo) {
     const estado = document.getElementById('estado-join-net');
-    if (codigo.length !== 4) {
-        if (estado) estado.innerHTML = `<span style="color:#f87171;">❌ El código debe tener 4 números.</span>`;
-        return;
-    }
-
-    const claveSala = `jassorianoleeng_sala_${codigo}`;
+    const urlSalaReal = 'https://' + 'jsonblob.' + 'com/api/jsonBlob/' + blobId;
     if (estado) estado.innerHTML = `<span style="color:#38bdf8;">⏳ Conectando a la sala #${codigo}...</span>`;
 
     try {
-        const resp = await fetch(URL_KV_BASE + claveSala + '?t=' + Date.now());
+        const resp = await fetch(urlSalaReal + '?t=' + Date.now());
         if (!resp.ok) {
-            if (estado) estado.innerHTML = `<span style="color:#f87171;">❌ No se encontró la sala #${codigo}.</span>`;
-            return;
-        }
-
-        const datosSala = await resp.json();
-        if (!datosSala || !datosSala.host) {
             if (estado) estado.innerHTML = `<span style="color:#f87171;">❌ La sala #${codigo} ya no está disponible.</span>`;
             return;
         }
 
+        const datosSala = await resp.json();
         miTurno = false;
         setupWebRTC();
 
@@ -182,9 +176,12 @@ async function conectarConCodigo4Digitos(codigoDirecto = null) {
         await window.peerConnection.setLocalDescription(answer);
 
         setTimeout(async () => {
-            await fetch(URL_KV_BASE + claveSala, {
-                method: 'POST',
+            await fetch(urlSalaReal, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                 body: JSON.stringify({
+                    codigo: datosSala.codigo,
+                    anfitrion: datosSala.anfitrion,
                     host: datosSala.host,
                     guest: window.peerConnection.localDescription
                 })
