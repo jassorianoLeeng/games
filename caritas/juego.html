@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Caritas 10x10</title>
+    <link rel="stylesheet" href="../shared/css/base.css?v=1">
+    <link rel="stylesheet" href="css/caritas.css?v=1">
+</head>
+<body>
+
+    <div id="status">🐾 Preparando tablero...</div>
+
+    <!-- Marcador Azul (Anfitrión) vs Rojo (Invitado/Bot) -->
+    <div class="marcador-caritas">
+        <div class="caja-puntos azul">
+            🔵 <span id="label-j1">Anfitrión</span>: <strong id="puntos-j1">0</strong>
+        </div>
+        <div class="caja-puntos rojo">
+            🔴 <span id="label-j2">Invitado</span>: <strong id="puntos-j2">0</strong>
+        </div>
+    </div>
+
+    <!-- Tablero 10x10 con casillas verticales rígidas -->
+    <div id="grid-caritas" class="grid-10x10"></div>
+
+    <!-- Pantalla final -->
+    <div id="game-over-screen" class="modal-screen" style="display: none; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(3px);">
+        <div id="game-over-title" class="modal-title">🏆 ¡FIN DE PARTIDA!</div>
+        <div id="game-over-msg" class="modal-msg" style="color: #fff; font-weight: bold;"></div>
+        <button type="button" class="btn-menu" onclick="window.parent.cerrarJuegoActual(true)">🎮 Elegir otro juego</button>
+    </div>
+
+    <script src="../shared/js/audio.js?v=1"></script>
+    <script src="../shared/js/bridge-juego.js?v=1"></script>
+    <script src="js/caritas.js?v=1"></script>
+</body>
+</html>

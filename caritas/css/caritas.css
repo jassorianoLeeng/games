@@ -1,0 +1,84 @@
+.marcador-caritas {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    width: 100%;
+    max-width: 390px;
+    margin-bottom: 10px;
+}
+
+.caja-puntos {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 0.95em;
+    text-align: center;
+    font-weight: bold;
+    border: 2px solid transparent;
+}
+
+    .caja-puntos.azul {
+        background: rgba(2, 132, 199, 0.25);
+        border-color: #38bdf8;
+        color: #e0f2fe;
+    }
+
+    .caja-puntos.rojo {
+        background: rgba(220, 38, 38, 0.25);
+        border-color: #f87171;
+        color: #fee2e2;
+    }
+
+/* Tablero 10x10 vertical: cada celda es más alta que ancha desde el inicio */
+.grid-10x10 {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    grid-template-rows: repeat(10, 1fr);
+    gap: 3px;
+    width: 100%;
+    max-width: 380px;
+    aspect-ratio: 4 / 5;
+    background: #1e293b;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid #334155;
+}
+
+.carta {
+    background: #334155;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    line-height: 1;
+    font-size: clamp(0.95rem, 4.4vw, 1.3rem);
+    cursor: pointer;
+    transition: transform 0.12s, background-color 0.2s;
+    border: 1px solid #475569;
+}
+
+    .carta:active {
+        transform: scale(0.92);
+    }
+
+    .carta.volteada {
+        background: #f8fafc;
+        border-color: #38bdf8;
+    }
+
+    /* Color Azul si acertó el Anfitrión */
+    .carta.acierto-azul {
+        background: #0284c7;
+        border-color: #7dd3fc;
+        box-shadow: inset 0 0 6px rgba(255, 255, 255, 0.4);
+    }
+
+    /* Color Rojo si acertó el Invitado o el Bot */
+    .carta.acierto-rojo {
+        background: #dc2626;
+        border-color: #fca5a5;
+        box-shadow: inset 0 0 6px rgba(255, 255, 255, 0.4);
+    }
