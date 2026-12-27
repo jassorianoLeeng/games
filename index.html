@@ -81,15 +81,36 @@
         <iframe id="iframe-juego" src="about:blank"></iframe>
     </div>
 
-    <!-- SCRIPTS DEL MOTOR COMÚN (3 MÓDULOS DE RED INDEPENDIENTES) -->
-    <script src="shared/js/qr.js?v=63"></script>
-    <script src="shared/js/jsqr.js?v=63"></script>
-    <script src="shared/js/red-datos.js?v=63"></script>
-    <script src="shared/js/red-qr.js?v=63"></script>
-    <script src="shared/js/red-diagnostico.js?v=63"></script>
-    <script src="shared/js/red-base.js?v=63"></script>
-    <script src="shared/js/red-local-qr.js?v=63"></script>
-    <script src="shared/js/red-internet.js?v=63"></script>
-    <script src="shared/js/sala.js?v=63"></script>
+    <!-- CARGADOR AUTOMÁTICO SIN CACHÉ -->
+    <script>
+        (async () => {
+            const v = Date.now();
+            const scripts = [
+                'shared/js/qr.js',
+                'shared/js/jsqr.js',
+                'shared/js/red-datos.js',
+                'shared/js/red-qr.js',
+                'shared/js/red-diagnostico.js',
+                'shared/js/red-base.js',
+                'shared/js/red-local-qr.js',
+                'shared/js/red-internet.js',
+                'shared/js/sala.js'
+            ];
+
+            for (const src of scripts) {
+                await new Promise((resolve) => {
+                    const s = document.createElement('script');
+                    s.src = `${src}?v=${v}`;
+                    s.onload = resolve;
+                    s.onerror = resolve;
+                    document.body.appendChild(s);
+                });
+            }
+
+            // Ejecuta el arranque de sala.js una vez que todos los módulos han cargado
+            if (typeof window.onload === 'function') window.onload();
+        })();
+    </script>
+
 </body>
 </html>
